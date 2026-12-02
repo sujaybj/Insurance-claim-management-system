@@ -9,7 +9,6 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 
-from django.urls import reverse
 
 from .schema import ExtractedClaimData
 

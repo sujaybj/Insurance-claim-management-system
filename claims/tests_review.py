@@ -12,7 +12,7 @@ from .ai.pipeline import maybe_auto_process, process_claim
 from .ai.review import Flag, ReviewError, apply_review, changed_fields, decide
 from .models import Claim, ClaimDocument, ExtractedClaim
 from .tests import VALID_FORM, make_claim, make_user
-from .tests_ingestion import FORM_LINES, form_image, image_bytes, needs_tesseract
+from .tests_ingestion import needs_tesseract
 from .tests_damage import jpeg, scene
 
 Status = ExtractedClaim.Status

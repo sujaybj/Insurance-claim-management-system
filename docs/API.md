@@ -33,3 +33,14 @@ Lightweight status + history; used by the claim page for live updates.
 | `/claims/<id>/status/` (POST) | agent/admin | update status, assign agent (admin) |
 | `/documents/<id>/` | owner/staff | download upload |
 | `/panel/`, `/panel/users/` | admin | admin panel |
+| `/reviews/` | staff | AI review queue (filter by status/priority) |
+| `/reviews/run-pending/` (POST) | staff | run the AI check on all claims without a result |
+| `/reviews/<id>/` | staff | review page; POST approve / edit / reject |
+| `/reviews/<id>/run/` (POST) | staff | run or re-run the AI check |
+| `/reviews/<id>/json/` | staff | download the stored record as JSON |
+
+## JSON export (`/reviews/<id>/json/`)
+Returns the brief's format (`customer_name`, `policy_number`, `accident_description`, `vehicle_details{make,model,year}`, `damage_description`, `images`). `403` not staff · `404` unknown · `409` no stored record yet (not verified) · `500` stored record failed its signature check.
+
+## Management commands
+`process_claim`, `extract_claim`, `process_pending`, `verify_records`, `seed_ai_demo`. See `docs/AI_PIPELINE.md`.

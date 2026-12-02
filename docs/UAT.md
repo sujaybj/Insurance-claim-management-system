@@ -14,6 +14,21 @@ Use 3–5 testers per role (friends/classmates). Seed with `python manage.py see
 | 8 | Claimant B | Open claimant A's claim URL | 404 | |
 | 9 | Any | Use on phone | Layout usable | |
 
+## AI check scenarios
+Run `python manage.py seed_demo` then `python manage.py seed_ai_demo`. Log in as `admin_demo` (password `Demo@12345`) and open **AI review**. Needs Tesseract installed.
+
+| # | Role | Scenario | Expected | Pass? |
+|---|---|---|---|---|
+| 10 | Admin | Open the "Clean claim" | Passed automatic checks, JSON link works | |
+| 11 | Admin | Open "Details do not match" | Needs review, High priority, mismatch reasons listed | |
+| 12 | Admin | Open "Bad photo" | Needs review, Normal priority, blur reason | |
+| 13 | Admin | Open "Severe damage" | Needs review, High priority, severity reason | |
+| 14 | Admin | Edit a field and approve | Status Verified, new version stored, original kept | |
+| 15 | Admin | Reject without a note | Refused, note required | |
+| 16 | Claimant | Open `/reviews/` | 403 | |
+| 17 | Admin | Run `python manage.py verify_records` after approving | All records unchanged | |
+| 18 | Claimant | Upload a form with the wrong policy number | Mismatch flagged for staff | |
+
 ## Feedback form (ask each tester)
 1. Was anything confusing? Where did you get stuck? 2. How long did submitting a claim take? 3. Were notifications clear/timely? 4. What's missing? 5. Rate ease of use 1–5.
 
