@@ -169,3 +169,109 @@ class ExtractedClaim(models.Model):
 
     def __str__(self):
         return f"Extraction for {self.claim.claim_number} ({self.get_status_display()})"
+
+    def current_record(self):
+        """The stored verified record, but only while this extraction is still verified."""
+        if self.status not in (self.Status.VERIFIED, self.Status.AUTO_VERIFIED):
+            return None
+        return self.claim.verified_records.order_by("-version").first()
+
+
+class _AppendOnlyQuerySet(models.QuerySet):
+    """Rows of these tables are written once. Updating or deleting them in bulk is refused too."""
+
+    def update(self, **kwargs):
+        raise PermissionError("This table is append-only: rows cannot be changed.")
+
+    def delete(self):
+        raise PermissionError("This table is append-only: rows cannot be deleted.")
+
+
+class _AppendOnlyModel(models.Model):
+    objects = _AppendOnlyQuerySet.as_manager()
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise PermissionError(f"{type(self).__name__} rows cannot be changed once written.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(f"{type(self).__name__} rows cannot be deleted.")
+
+
+class VerifiedClaimData(_AppendOnlyModel):
+    """The validated, verified claim information, in proper columns so it can be searched.
+
+    One row per approval: a changed approval adds a new version instead of editing the old one.
+    `signature` is an HMAC over the data, so a change made directly in the database is detected
+    by `verify_integrity()` (python manage.py verify_records).
+    """
+
+    class Source(models.TextChoices):
+        REVIEWER = "reviewer", "Approved by a reviewer"
+        AUTOMATIC = "automatic", "Passed automatic checks"
+
+    # PROTECT: a claim with verified data cannot be deleted by accident (records must be kept).
+    claim = models.ForeignKey(Claim, on_delete=models.PROTECT, related_name="verified_records")
+    version = models.PositiveIntegerField()
+    source = models.CharField(max_length=10, choices=Source.choices)
+    customer_name = models.CharField(max_length=120)
+    policy_number = models.CharField(max_length=30, db_index=True)
+    accident_description = models.TextField(blank=True)
+    vehicle_make = models.CharField(max_length=60, blank=True)
+    vehicle_model = models.CharField(max_length=60, blank=True)
+    vehicle_year = models.PositiveSmallIntegerField(null=True, blank=True)
+    damage_description = models.TextField(blank=True)
+    damage_severity = models.CharField(max_length=10, blank=True)
+    confidence = models.FloatField(null=True, blank=True)
+    data = models.JSONField()  # the full validated JSON, exactly as signed
+    signature = models.CharField(max_length=64)
+    verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    verified_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["claim_id", "-version"]
+        constraints = [models.UniqueConstraint(fields=["claim", "version"], name="one_row_per_claim_version")]
+
+    def __str__(self):
+        return f"{self.claim.claim_number} v{self.version} ({self.get_source_display()})"
+
+    def verify_integrity(self):
+        """Returns a list of problems; an empty list means the row is exactly as it was written."""
+        from .ai.storage import columns_from_data, sign
+
+        problems = []
+        if not hmac_equal(self.signature, sign(self.claim.claim_number, self.version, self.source, self.data)):
+            problems.append("signature does not match the data (the row was changed after it was stored)")
+        for name, value in columns_from_data(self.data).items():
+            if getattr(self, name) != value:
+                problems.append(f"column '{name}' differs from the signed JSON")
+        return problems
+
+
+def hmac_equal(a, b):
+    import hmac
+
+    return hmac.compare_digest(str(a), str(b))
+
+
+class AuditLog(_AppendOnlyModel):
+    """Who did what to which claim, and when. Written once, never edited. Holds no personal data values."""
+
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    action = models.CharField(max_length=40, db_index=True)
+    claim = models.ForeignKey(Claim, on_delete=models.SET_NULL, null=True, blank=True, related_name="audit_entries")
+    claim_number = models.CharField(max_length=20, blank=True, db_index=True)  # stays readable if the claim is removed
+    detail = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.created_at:%Y-%m-%d %H:%M} {self.action} {self.claim_number}"

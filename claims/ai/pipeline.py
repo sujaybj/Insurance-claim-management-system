@@ -4,6 +4,7 @@ import logging
 from django.conf import settings
 from django.urls import reverse
 
+from claims import audit
 from claims.models import ExtractedClaim
 
 from .damage import (
@@ -16,6 +17,7 @@ from .damage import (
 from .extractor import extract_fields, find_form_date
 from .ingestion import ingest_claim
 from .review import HUMAN_DECIDED, Flag, decide
+from .storage import store_verified
 from .validation import validate_extraction
 
 logger = logging.getLogger(__name__)
@@ -133,6 +135,11 @@ def process_claim(claim, force_ocr: bool = False, reprocess: bool = False) -> Ex
     else:
         extraction.status = decision.status  # NEEDS_REVIEW if anything was flagged, else AUTO_VERIFIED
     extraction.save()
+
+    audit.log("ai_check", claim, status=extraction.status, priority=extraction.priority, flags=len(decision.flags))
+    if extraction.status == ExtractedClaim.Status.AUTO_VERIFIED:
+        record = store_verified(extraction, source="automatic")
+        audit.log("record_stored", claim, version=record.version, source=record.source)
     return extraction
 
 

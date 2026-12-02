@@ -56,9 +56,17 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 # SQLite locally; set DATABASE_URL (e.g. Postgres on Heroku/AWS RDS) in production.
+# In production (DEBUG=0) a PostgreSQL connection must be encrypted (SSL). Set DB_SSL_REQUIRE=0 only for a
+# trusted local/Docker database that has no SSL. SQLite (local development) is unaffected.
+_DB_URL = os.environ.get("DATABASE_URL", "")
+_DB_SSL = (
+    not DEBUG
+    and _DB_URL.startswith(("postgres://", "postgresql://"))
+    and os.environ.get("DB_SSL_REQUIRE", "1") == "1"
+)
 DATABASES = {
     "default": dj_database_url.config(
-        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}", conn_max_age=600
+        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}", conn_max_age=600, ssl_require=_DB_SSL
     )
 }
 
@@ -140,3 +148,8 @@ DAMAGE_AMOUNT_SEVERE = 300_000
 # --- Human review (step 6) ---
 REVIEW_MIN_CONFIDENCE = 0.60  # below this the extraction goes to a person
 AI_AUTO_PROCESS = os.environ.get("AI_AUTO_PROCESS", "0") == "1"  # run the AI check when a claim/documents are submitted
+
+# --- Secure storage (step 7) ---
+# Verified records are signed with this key so any later change in the database is detectable.
+# Use a separate long random value in production; changing it makes old signatures fail to verify.
+RECORD_SIGNING_KEY = os.environ.get("RECORD_SIGNING_KEY", SECRET_KEY)

@@ -7,10 +7,13 @@ deliberately cautious: ANY doubt sends the extraction to a reviewer.
 import copy
 from dataclasses import asdict, dataclass, field
 
+from django.db import transaction
 from django.utils import timezone
 
+from claims import audit
 from claims.models import ExtractedClaim
 
+from .storage import StorageError, store_verified
 from .validation import validate_extraction
 
 HIGH, NORMAL = "high", "normal"
@@ -92,41 +95,64 @@ def _merged(data: dict, edits: dict) -> dict:
 
 
 def apply_review(extraction: ExtractedClaim, reviewer, action: str, edits: dict | None = None, note: str = ""):
-    """Record a reviewer's decision. action: "approve" | "reject" | "reopen". Raises ReviewError."""
+    """Record a reviewer's decision. action: "approve" | "reject" | "reopen". Raises ReviewError.
+
+    Approving also stores the verified record, in the same transaction: both happen or neither does.
+    """
     note = (note or "").strip()
+    claim = extraction.claim
 
     if action == "reopen":
         extraction.status = ExtractedClaim.Status.NEEDS_REVIEW
         extraction.reviewed_by, extraction.reviewed_at = None, None
         extraction.save()
+        audit.log("review_reopened", claim, actor=reviewer)
         return extraction
 
     if action == "reject":
         if not note:
             raise ReviewError("Please write a reason for rejecting this extraction.")
         extraction.status = ExtractedClaim.Status.REJECTED
-    elif action == "approve":
-        claim = extraction.claim
-        data = _merged(extraction.data, edits or {})
-        report = validate_extraction(claim, data, claim.description)
-        if not report.is_valid:
-            raise ReviewError("Cannot approve yet: " + " ".join(i.message for i in report.errors))
-        clean = report.data.to_json_dict()  # types fixed (e.g. year "2019" -> 2019)
-        if changed_fields(extraction.data, clean) and not extraction.original_data:
+        extraction.reviewed_by, extraction.reviewed_at, extraction.review_note = reviewer, timezone.now(), note
+        extraction.save()
+        audit.log("review_rejected", claim, actor=reviewer)
+        return extraction
+
+    if action != "approve":
+        raise ReviewError(f"Unknown action '{action}'.")
+
+    data = _merged(extraction.data, edits or {})
+    report = validate_extraction(claim, data, claim.description)
+    if not report.is_valid:
+        raise ReviewError("Cannot approve yet: " + " ".join(i.message for i in report.errors))
+    clean = report.data.to_json_dict()  # types fixed (e.g. year "2019" -> 2019)
+    changes = changed_fields(extraction.data, clean)
+    try:
+        _approve(extraction, reviewer, clean, report, note, changes)
+    except ReviewError:
+        extraction.refresh_from_db()  # the transaction rolled back; do not leave the object half-changed
+        raise
+    return extraction
+
+
+def _approve(extraction, reviewer, clean, report, note, changes):
+    claim = extraction.claim
+    with transaction.atomic():
+        if changes and not extraction.original_data:
             extraction.original_data = extraction.data  # keep what the AI said, for the audit trail
         extraction.data = clean
         analysis = dict(extraction.analysis or {})
         analysis["validation"] = report.as_dict()
         extraction.analysis = analysis
         extraction.status = ExtractedClaim.Status.VERIFIED
-    else:
-        raise ReviewError(f"Unknown action '{action}'.")
-
-    extraction.reviewed_by = reviewer
-    extraction.reviewed_at = timezone.now()
-    extraction.review_note = note
-    extraction.save()
-    return extraction
+        extraction.reviewed_by, extraction.reviewed_at, extraction.review_note = reviewer, timezone.now(), note
+        extraction.save()
+        try:
+            record = store_verified(extraction, source="reviewer", user=reviewer)
+        except StorageError as exc:
+            raise ReviewError(str(exc)) from exc  # rolls the whole approval back
+        audit.log("review_approved", claim, actor=reviewer, version=record.version,
+                  corrected_fields=[label for label, _, _ in changes])  # names only, never the values
 
 
 FIELD_LABELS = {

@@ -59,6 +59,18 @@
       </form>
     </div>
 
+    {% if record %}
+    <div class="card">
+      <h2>Stored record</h2>
+      <dl class="meta">
+        <dt>Version</dt><dd>{{ record.version }} &middot; {{ record.get_source_display }}</dd>
+        <dt>Stored</dt><dd>{{ record.verified_at|date:"d M Y, H:i" }}{% if record.verified_by %} by {{ record.verified_by.username }}{% endif %}</dd>
+        <dt>Integrity</dt><dd>{% if record_problems %}<span class="badge p-high">CHANGED</span> {{ record_problems|join:"; " }}{% else %}<span class="badge s-verified">Unchanged since stored</span>{% endif %}</dd>
+      </dl>
+      <p><a href="{% url 'claims:review_json' claim.pk %}">Download JSON</a> &middot; <a href="{% url 'claims:review_json' claim.pk %}?full=1">with severity and confidence</a></p>
+    </div>
+    {% endif %}
+
     <div class="card">
       <h2>What the claimant entered</h2>
       <dl class="meta">
@@ -81,6 +93,12 @@
       </table>{% endif %}
       <p class="help">Severity is guessed from: {{ severity_reasons|join:"; " }}. Confidence parts: completeness {{ confidence_parts.completeness }}, text reading {{ confidence_parts.ocr }}, photos {{ confidence_parts.photos }}.</p>
     </div>
+    {% if history %}
+    <div class="card">
+      <h2>History</h2>
+      <ul class="flags">{% for h in history %}<li><span class="help">{{ h.created_at|date:"d M, H:i" }}</span> {{ h.action }}{% if h.actor %} &middot; {{ h.actor.username }}{% endif %}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
   </div>
 </div>
 {% endif %}

@@ -75,3 +75,17 @@ class ExtractedClaimData(BaseModel):
 
     def to_json_dict(self) -> dict:
         return self.model_dump(mode="json")
+
+
+BRIEF_KEYS = ("customer_name", "policy_number", "accident_description", "vehicle_details", "damage_description", "images")
+
+
+def brief_json(data: dict, full: bool = False) -> dict:
+    """The JSON object exactly as the project brief defines it (full=True adds severity and confidence)."""
+    out = {k: data.get(k) for k in BRIEF_KEYS}
+    out["vehicle_details"] = {k: (data.get("vehicle_details") or {}).get(k) for k in ("make", "model", "year")}
+    out["images"] = list(data.get("images") or [])
+    if full:
+        out["damage_severity"] = data.get("damage_severity")
+        out["confidence"] = data.get("confidence")
+    return out

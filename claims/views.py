@@ -12,6 +12,8 @@ from accounts.models import User
 
 from .ai.pipeline import maybe_auto_process, process_claim
 from .ai.review import HUMAN_DECIDED, ReviewError, apply_review, changed_fields
+from .ai.schema import brief_json
+from . import audit
 from .forms import (
     ClaimForm,
     DocumentUploadForm,
@@ -19,7 +21,7 @@ from .forms import (
     ReviewForm,
     StatusUpdateForm,
 )
-from .models import Claim, ClaimDocument, ExtractedClaim
+from .models import AuditLog, Claim, ClaimDocument, ExtractedClaim
 from .notifications import notify_new_message, notify_status_change
 from .permissions import (
     admin_required,
@@ -290,6 +292,7 @@ def review_detail(request, pk):
     elif extraction and extraction.status not in HUMAN_DECIDED:
         form = ReviewForm(initial=ReviewForm.initial_from(extraction.data))
     analysis = (extraction.analysis if extraction else None) or {}
+    record = extraction.current_record() if extraction else None
     return render(
         request,
         "claims/review_detail.html",
@@ -304,8 +307,36 @@ def review_detail(request, pk):
             "severity_reasons": analysis.get("severity_reasons", []),
             "changes": changed_fields(extraction.original_data, extraction.data) if extraction and extraction.original_data else [],
             "documents": claim.documents.all(),
+            "record": record,
+            "record_problems": record.verify_integrity() if record else [],
+            "history": AuditLog.objects.filter(claim=claim).select_related("actor")[:10],
         },
     )
+
+
+@staff_required
+def review_json(request, pk):
+    """Download the validated JSON (exactly the format in the brief). Only for verified extractions."""
+    claim = get_claim_for_user(request.user, pk)
+    extraction = ExtractedClaim.objects.filter(claim=claim).first()
+    record = extraction.current_record() if extraction else None
+    if record is None:
+        status = extraction.status if extraction else "not_analysed"
+        return JsonResponse(
+            {"error": "No verified data to export yet. The extraction must be approved or pass the automatic checks first.",
+             "status": status},
+            status=409,
+        )
+    problems = record.verify_integrity()
+    if problems:
+        audit.log("integrity_failed", claim, actor=request.user, version=record.version)
+        return JsonResponse({"error": "The stored record failed its integrity check, so it was not exported.",
+                             "problems": problems}, status=500)
+    full = request.GET.get("full") == "1"
+    audit.log("json_exported", claim, actor=request.user, version=record.version, full=full)
+    response = JsonResponse(brief_json(record.data, full=full), json_dumps_params={"indent": 2, "ensure_ascii": False})
+    response["Content-Disposition"] = f'attachment; filename="{claim.claim_number}.json"'
+    return response
 
 
 @staff_required

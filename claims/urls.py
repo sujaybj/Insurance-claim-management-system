@@ -20,6 +20,7 @@ urlpatterns = [
     path("reviews/run-pending/", views.review_run_pending, name="review_run_pending"),
     path("reviews/<int:pk>/", views.review_detail, name="review_detail"),
     path("reviews/<int:pk>/run/", views.review_run, name="review_run"),
+    path("reviews/<int:pk>/json/", views.review_json, name="review_json"),
     path("panel/", views.panel_home, name="panel_home"),
     path("panel/users/", views.panel_users, name="panel_users"),
     path("panel/users/<int:pk>/", views.panel_user_edit, name="panel_user_edit"),
