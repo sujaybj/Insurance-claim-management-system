@@ -23,6 +23,8 @@ urlpatterns = [
     path("reviews/<int:pk>/json/", views.review_json, name="review_json"),
     path("panel/", views.panel_home, name="panel_home"),
     path("panel/users/", views.panel_users, name="panel_users"),
+    path("panel/audit/", views.panel_audit, name="panel_audit"),
+    path("panel/integrity/", views.panel_integrity, name="panel_integrity"),
     path("panel/users/<int:pk>/", views.panel_user_edit, name="panel_user_edit"),
     path("api/", include(router.urls)),
 ]

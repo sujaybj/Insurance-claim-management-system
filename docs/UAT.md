@@ -28,6 +28,11 @@ Run `python manage.py seed_demo` then `python manage.py seed_ai_demo`. Log in as
 | 16 | Claimant | Open `/reviews/` | 403 | |
 | 17 | Admin | Run `python manage.py verify_records` after approving | All records unchanged | |
 | 18 | Claimant | Upload a form with the wrong policy number | Mismatch flagged for staff | |
+| 19 | Admin | Approve a flagged claim without a note | Refused: reason required (override) | |
+| 20 | Admin | Approve with a note, then open Audit log | Entry shows an "override" badge | |
+| 21 | Agent | Open `/panel/audit/` and `/panel/integrity/` | 403 | |
+| 22 | Agent | Review a claim where you are the claimant | Notice shown, no approve/reject buttons | |
+| 23 | Admin | Press "Check all records now" | All records unchanged | |
 
 ## Feedback form (ask each tester)
 1. Was anything confusing? Where did you get stuck? 2. How long did submitting a claim take? 3. Were notifications clear/timely? 4. What's missing? 5. Rate ease of use 1–5.

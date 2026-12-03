@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Record integrity</h1>
+<p class="help">Every verified record carries a signature made with the server's secret key. This check recomputes each signature and reports any record that was changed outside the app.</p>
+<form method="post" class="card">{% csrf_token %}<button class="btn">Check all records now</button></form>
+{% if result %}
+  <div class="card" style="margin-top:16px">
+    {% if result.bad %}
+      <div class="msg error">{{ result.bad|length }} of {{ result.total }} record(s) failed the check.</div>
+      <table>{% for record, problems in result.bad %}<tr><td>{{ record }}</td><td class="help">{{ problems }}</td></tr>{% endfor %}</table>
+      <p class="help">Do not edit anything. Find out who changed the database. If the signing key was changed on purpose, old records will fail until it is restored.</p>
+    {% else %}
+      <div class="msg success">All {{ result.total }} verified record(s) are unchanged.</div>
+    {% endif %}
+  </div>
+{% endif %}
+<p><a href="{% url 'claims:panel_home' %}">&larr; Admin panel</a></p>
+{% endblock %}

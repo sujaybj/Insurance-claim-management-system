@@ -38,6 +38,8 @@ Lightweight status + history; used by the claim page for live updates.
 | `/reviews/<id>/` | staff | review page; POST approve / edit / reject |
 | `/reviews/<id>/run/` (POST) | staff | run or re-run the AI check |
 | `/reviews/<id>/json/` | staff | download the stored record as JSON |
+| `/panel/audit/` | admin | audit log, filter by action / claim number, 50 per page |
+| `/panel/integrity/` (POST runs the check) | admin | re-check the signature of every stored record |
 
 ## JSON export (`/reviews/<id>/json/`)
 Returns the brief's format (`customer_name`, `policy_number`, `accident_description`, `vehicle_details{make,model,year}`, `damage_description`, `images`). `403` not staff · `404` unknown · `409` no stored record yet (not verified) · `500` stored record failed its signature check.

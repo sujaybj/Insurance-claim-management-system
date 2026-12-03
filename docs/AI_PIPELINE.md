@@ -34,6 +34,12 @@ Confidence = completeness × OCR quality (forms only) × photo quality.
 ## Human review
 Staff only, at **AI review**. Actions: approve, approve with edits, reject (note required). Original machine values are kept when edited. Every action is written to `AuditLog`.
 
+## Who may decide (v1.1)
+- **Agents** run the AI check and approve / edit / reject on claims they can see (unassigned + assigned to them). A note is required to reject.
+- **Admins** can do the same but it counts as an **override**: a written reason is required to approve or re-open, and the audit entry is marked `override`.
+- **Nobody reviews their own claim**, whatever their role.
+- Admins also get `/panel/audit/` (who did what) and `/panel/integrity/` (signature check of all records).
+
 ## Security
 Object-level access (404 for non-owners), staff-only review, HMAC-SHA256 signature on every stored record, append-only models (update/delete blocked in code), audit log without personal values, encrypted DB connection in production. `python manage.py verify_records` re-checks all signatures. Set `RECORD_SIGNING_KEY` in production and never change it.
 

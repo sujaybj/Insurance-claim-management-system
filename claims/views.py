@@ -13,6 +13,7 @@ from accounts.models import User
 from .ai.pipeline import maybe_auto_process, process_claim
 from .ai.review import HUMAN_DECIDED, ReviewError, apply_review, changed_fields
 from .ai.schema import brief_json
+from .ai.storage import check_all_records
 from . import audit
 from .forms import (
     ClaimForm,
@@ -245,6 +246,36 @@ REVIEW_TABS = [
 ]
 
 
+@admin_required
+def panel_audit(request):
+    """Who did what, newest first. Admin only. The log never contains personal data values."""
+    entries = AuditLog.objects.select_related("actor")
+    action = request.GET.get("action", "").strip()
+    number = request.GET.get("claim", "").strip()
+    if action:
+        entries = entries.filter(action=action)
+    if number:
+        entries = entries.filter(claim_number__icontains=number)
+    actions = AuditLog.objects.order_by().values_list("action", flat=True).distinct().order_by("action")
+    page = Paginator(entries, 50).get_page(request.GET.get("page"))
+    query = "&".join(f"{k}={v}" for k, v in (("action", action), ("claim", number)) if v)
+    return render(request, "admin_panel/audit.html",
+                  {"page": page, "actions": actions, "action": action, "claim": number, "query": query})
+
+
+@admin_required
+def panel_integrity(request):
+    """Re-check the signature of every stored record. Runs only when the admin presses the button."""
+    result = None
+    if request.method == "POST":
+        total, bad = check_all_records()
+        for record, _ in bad:
+            audit.log("integrity_failed", record.claim, actor=request.user, version=record.version)
+        audit.log("integrity_checked", actor=request.user, total=total, failed=len(bad))
+        result = {"total": total, "bad": [(r, "; ".join(p)) for r, p in bad]}
+    return render(request, "admin_panel/integrity.html", {"result": result})
+
+
 @staff_required
 def review_queue(request):
     visible = claims_visible_to(request.user)
@@ -310,6 +341,8 @@ def review_detail(request, pk):
             "record": record,
             "record_problems": record.verify_integrity() if record else [],
             "history": AuditLog.objects.filter(claim=claim).select_related("actor")[:10],
+            "own_claim": claim.claimant_id == request.user.pk,
+            "is_override": request.user.is_admin_role,
         },
     )
 

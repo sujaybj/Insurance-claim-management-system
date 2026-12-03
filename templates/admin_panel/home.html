@@ -3,6 +3,8 @@
 <h1>Admin panel</h1>
 <p><a class="btn secondary" href="{% url 'claims:panel_users' %}">Manage users</a>
    <a class="btn secondary" href="{% url 'claims:dashboard' %}">All claims</a>
+   <a class="btn secondary" href="{% url 'claims:panel_audit' %}">Audit log</a>
+   <a class="btn secondary" href="{% url 'claims:panel_integrity' %}">Record integrity</a>
    <a class="btn secondary" href="/django-admin/">Django admin</a></p>
 <div class="grid g4" style="margin:16px 0">
   <div class="card stat"><b>{{ total_claims }}</b><span>Claims</span></div>

@@ -68,3 +68,16 @@ def store_verified(extraction, source: str, user=None):
             verified_by=user if getattr(user, "pk", None) else None,
             **columns_from_data(data),
         )
+
+
+def check_all_records():
+    """Verify every stored record. Returns (total, [(record, problems), ...]) for the ones that fail."""
+    from claims.models import VerifiedClaimData
+
+    total, bad = 0, []
+    for record in VerifiedClaimData.objects.select_related("claim").iterator():
+        total += 1
+        problems = record.verify_integrity()
+        if problems:
+            bad.append((record, problems))
+    return total, bad

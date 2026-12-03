@@ -101,12 +101,22 @@ def apply_review(extraction: ExtractedClaim, reviewer, action: str, edits: dict 
     """
     note = (note or "").strip()
     claim = extraction.claim
+    override = bool(getattr(reviewer, "is_admin_role", False))
+
+    # Segregation of duties: nobody decides on their own claim, whatever their role.
+    if claim.claimant_id == reviewer.pk:
+        raise ReviewError("You cannot review your own claim. Ask another reviewer.")
+    # An admin stepping in on the agents' work must say why; the entry is marked as an override.
+    if override and action in ("approve", "reopen") and not note:
+        raise ReviewError("As an admin you are overriding the agents' review. Please write a reason in the note.")
 
     if action == "reopen":
         extraction.status = ExtractedClaim.Status.NEEDS_REVIEW
         extraction.reviewed_by, extraction.reviewed_at = None, None
+        if note:
+            extraction.review_note = note
         extraction.save()
-        audit.log("review_reopened", claim, actor=reviewer)
+        audit.log("review_reopened", claim, actor=reviewer, override=override)
         return extraction
 
     if action == "reject":
@@ -115,7 +125,7 @@ def apply_review(extraction: ExtractedClaim, reviewer, action: str, edits: dict 
         extraction.status = ExtractedClaim.Status.REJECTED
         extraction.reviewed_by, extraction.reviewed_at, extraction.review_note = reviewer, timezone.now(), note
         extraction.save()
-        audit.log("review_rejected", claim, actor=reviewer)
+        audit.log("review_rejected", claim, actor=reviewer, override=override)
         return extraction
 
     if action != "approve":
@@ -128,14 +138,14 @@ def apply_review(extraction: ExtractedClaim, reviewer, action: str, edits: dict 
     clean = report.data.to_json_dict()  # types fixed (e.g. year "2019" -> 2019)
     changes = changed_fields(extraction.data, clean)
     try:
-        _approve(extraction, reviewer, clean, report, note, changes)
+        _approve(extraction, reviewer, clean, report, note, changes, override)
     except ReviewError:
         extraction.refresh_from_db()  # the transaction rolled back; do not leave the object half-changed
         raise
     return extraction
 
 
-def _approve(extraction, reviewer, clean, report, note, changes):
+def _approve(extraction, reviewer, clean, report, note, changes, override=False):
     claim = extraction.claim
     with transaction.atomic():
         if changes and not extraction.original_data:
@@ -151,7 +161,7 @@ def _approve(extraction, reviewer, clean, report, note, changes):
             record = store_verified(extraction, source="reviewer", user=reviewer)
         except StorageError as exc:
             raise ReviewError(str(exc)) from exc  # rolls the whole approval back
-        audit.log("review_approved", claim, actor=reviewer, version=record.version,
+        audit.log("review_approved", claim, actor=reviewer, version=record.version, override=override,
                   corrected_fields=[label for label, _, _ in changes])  # names only, never the values
 
 

@@ -14,7 +14,7 @@ A Django web app for submitting, tracking and managing insurance claims, with ro
 | Database | Relational schema (see `docs/DATABASE.md`), FK integrity, indexes |
 | Security | CSRF, hashed passwords + validators, object-level access control (404 on others' claims), uploads served only through a permission-checked view, extension/size validation, HTTPS/HSTS/secure cookies when `DEBUG=0` |
 | AI claim check | OCR, field extraction, photo checks, validation, human review, signed storage (see `docs/AI_PIPELINE.md`) |
-| Tests | 193 unit/integration tests, 99% line coverage (`python manage.py test`) |
+| Tests | 215 unit/integration tests (`python manage.py test`) |
 | Deployment | `Procfile` (Heroku), `Dockerfile` (AWS ECS/App Runner/any), WhiteNoise for static files |
 
 ## Stack
@@ -49,6 +49,8 @@ Details, thresholds and troubleshooting: `docs/AI_PIPELINE.md`.
 
 **Important limit of this free version:** it cannot see damage in a photo. It checks photo quality (blur, light, size, duplicates) and guesses severity from the damage words and the claimed amount. Vision models are on the Version 2 list in `docs/UPGRADES.md`.
 
+**Who decides:** agents review; an admin can step in but must write a reason (logged as an override); nobody reviews their own claim. Admins have an audit-log page and a record-integrity check under **Admin panel**.
+
 Commands: `process_claim <CLM-…>` (show OCR text) · `extract_claim <CLM-…>` (show JSON and checks) · `process_pending` (check every claim without a result) · `verify_records` (detect tampering) · `seed_ai_demo`.
 
 ## Usage guide
@@ -80,7 +82,7 @@ heroku run python manage.py createsuperuser
 ```bash
 python manage.py test
 ```
-193 tests, 99% line coverage (`pip install coverage; coverage run manage.py test; coverage report`). OCR tests are skipped automatically if Tesseract is not installed. Covers registration/roles, form + file validation, access control (cross-user 404s, 403s), status workflow + notifications, dashboard filters, API and user management. UAT script: `docs/UAT.md`.
+215 tests (`pip install coverage; coverage run manage.py test; coverage report`). OCR tests are skipped automatically if Tesseract is not installed. Covers registration/roles, form + file validation, access control (cross-user 404s, 403s), status workflow + notifications, dashboard filters, API and user management. UAT script: `docs/UAT.md`.
 
 ## Docs
 `docs/AI_PIPELINE.md` · `docs/UPGRADES.md` · `docs/API.md` · `docs/DATABASE.md` · `docs/UAT.md` · `docs/RESUME.md`

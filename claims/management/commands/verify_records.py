@@ -1,21 +1,16 @@
 from django.core.management.base import BaseCommand, CommandError
 
 from claims import audit
-from claims.models import VerifiedClaimData
+from claims.ai.storage import check_all_records
 
 
 class Command(BaseCommand):
     help = "Check every stored verified record against its signature. Exits with an error if any was changed."
 
     def handle(self, *args, **options):
-        total, bad = 0, []
-        for record in VerifiedClaimData.objects.select_related("claim").iterator():
-            total += 1
-            problems = record.verify_integrity()
-            if problems:
-                bad.append((record, problems))
-                audit.log("integrity_failed", record.claim, version=record.version)
+        total, bad = check_all_records()
         for record, problems in bad:
+            audit.log("integrity_failed", record.claim, version=record.version)
             self.stdout.write(self.style.ERROR(f"{record}: " + "; ".join(problems)))
         if bad:
             raise CommandError(f"{len(bad)} of {total} record(s) failed the integrity check.")

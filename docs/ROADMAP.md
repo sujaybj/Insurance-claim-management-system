@@ -5,7 +5,7 @@ Each release is one GitHub tag. "UPGRADES row" numbers refer to `docs/UPGRADES.m
 | Version | Theme | Contents | UPGRADES rows |
 |---|---|---|---|
 | **v1.0.0** | AI claim check (free version) - DONE | Steps 1-8: ingestion/OCR, extraction, photo checks, validation, human review, signed storage, tests, docs | - |
-| **v1.1.0** | Roles and governance | AI review for agents; admin audit-log page and integrity check in the site; no approving your own claim; admin override (logged); admin can see but not edit verified records | - |
+| **v1.1.0** | Roles and governance - DONE | AI review for agents; admin audit-log page and integrity check in the site; no approving your own claim; admin override (logged); admin can see but not edit verified records | - |
 | **v1.2.0** | UI/UX redesign | Dashboard status cards, side-by-side review page, priority colours, mobile polish, screenshots in README | - |
 | **v1.3.0** | Production ready | Deploy (Heroku or Docker, test the Docker build); S3 file storage; password reset by email; malware scan of uploads; fixes from UAT with 3-5 testers per role; project report + viva Q&A | 6, 9, 10 |
 | **v1.4.0** | Background work and alerts | Celery + Redis for the AI check and notifications; alert reviewers on high-priority flags; WebSockets instead of polling | 5, 7, 8, 14 |

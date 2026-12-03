@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Audit log</h1>
+<p class="help">Every important action, newest first. Entries cannot be edited or deleted, and hold no personal data values. <b>Override</b> means an admin acted on the agents' review.</p>
+<form class="card filters" method="get">
+  <div><label>Action</label><select name="action"><option value="">All</option>
+    {% for a in actions %}<option value="{{ a }}" {% if a == action %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>
+  <div><label>Claim number</label><input name="claim" value="{{ claim }}" placeholder="CLM-..."></div>
+  <div><button class="btn">Filter</button></div>
+</form>
+<div class="card"><table>
+  <thead><tr><th>When</th><th>Action</th><th>Claim</th><th>By</th><th>Detail</th></tr></thead>
+  {% for e in page %}<tr>
+    <td>{{ e.created_at|date:"d M Y, H:i" }}</td>
+    <td>{{ e.action }}{% if e.detail.override %} <span class="badge p-high">override</span>{% endif %}</td>
+    <td>{{ e.claim_number|default:"—" }}</td>
+    <td>{{ e.actor.username|default:"system" }}</td>
+    <td class="help">{% for k, v in e.detail.items %}{% if k != "override" %}{{ k }}: {{ v }}{% if not forloop.last %}; {% endif %}{% endif %}{% endfor %}</td>
+  </tr>{% empty %}<tr><td colspan="5" class="help">No entries match.</td></tr>{% endfor %}
+</table></div>
+{% if page.has_other_pages %}<div class="pager">
+  {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}{% if query %}&{{ query }}{% endif %}">&larr; Newer</a>{% endif %}
+  <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a href="?page={{ page.next_page_number }}{% if query %}&{{ query }}{% endif %}">Older &rarr;</a>{% endif %}
+</div>{% endif %}
+{% endblock %}

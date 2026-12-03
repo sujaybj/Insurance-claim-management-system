@@ -27,8 +27,13 @@
           <dt>Severity</dt><dd>{{ extraction.data.damage_severity|default:"—"|capfirst }}</dd>
         </dl>
         <p class="help">Decision by <b>{{ extraction.reviewed_by.username|default:"—" }}</b>{% if extraction.reviewed_at %} on {{ extraction.reviewed_at|date:"d M Y, H:i" }}{% endif %}{% if extraction.review_note %}: &ldquo;{{ extraction.review_note }}&rdquo;{% endif %}</p>
-        <form method="post">{% csrf_token %}<button class="btn secondary" name="action" value="reopen">Re-open for review</button></form>
+        {% if not own_claim %}<form method="post">{% csrf_token %}
+          {% if is_override %}<label for="reopen-note">Reason (required for admins)</label><textarea id="reopen-note" name="note" rows="2"></textarea>{% endif %}
+          <button class="btn secondary" name="action" value="reopen">Re-open for review</button></form>{% endif %}
+      {% elif own_claim %}
+        <div class="msg error">This is your own claim, so you cannot review it. Another reviewer must decide.</div>
       {% else %}
+        {% if is_override %}<div class="msg info">You are signed in as an admin. Your decision overrides the agents' review: a note is required and the action is marked as an override in the audit log.</div>{% endif %}
         <form method="post">{% csrf_token %}
           {% for f in form %}
             <label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}
